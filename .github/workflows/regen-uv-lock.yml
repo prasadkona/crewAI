@@ -1,0 +1,34 @@
+# Temporary, fork-only: check and regenerate uv.lock with crewAI's pinned uv.
+name: regen-uv-lock
+on:
+  push:
+    branches: [ci/regen-uv-lock]
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.13.4"
+          enable-cache: false
+      - name: uv lock --check (the hand-edited lock as committed)
+        id: check
+        continue-on-error: true
+        run: uv lock --check
+      - name: uv lock (regenerate)
+        run: uv lock
+      - name: uv lock --check (after regenerating)
+        run: uv lock --check
+      - name: Diff of the regenerated lock
+        run: |
+          git diff --stat -- uv.lock
+          git diff -- uv.lock > uv-lock.diff || true
+          echo "initial check outcome: ${{ steps.check.outcome }}" > check-result.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uv-lock
+          path: |
+            uv.lock
+            uv-lock.diff
+            check-result.txt
